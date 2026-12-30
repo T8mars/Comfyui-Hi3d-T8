@@ -21,8 +21,24 @@ class LocalUVRepairError(RuntimeError):
     """A structural UV failure must not silently retry the whole mesh on CPU."""
 
 
+def _torch_pack(pack, uvs, offsets, faces, face_offsets, areas, uv_areas, *,
+                texels_per_unit, padding_texels, progress_callback):
+    """Use the pinned packer's Torch branch even when a cached module has Numba."""
+    import numpy as np
+    placements, width, height = pack._pack_bitmap_torch(
+        uvs, offsets, list(map(float, areas)), list(map(float, uv_areas)),
+        faces, face_offsets, texels_per_unit, padding_texels,
+        attempts=4096, rng_seed=0, progress_callback=progress_callback)
+    return (np.array([p.offset[0] for p in placements], dtype=np.int64),
+            np.array([p.offset[1] for p in placements], dtype=np.int64),
+            np.array([p.swap_xy for p in placements], dtype=np.int64),
+            np.array([p.rotation for p in placements], dtype=np.float64),
+            np.array([p.scale for p in placements], dtype=np.float64),
+            np.array([p.chart_h for p in placements], dtype=np.int64), width, height)
+
+
 def _load_pack_api(notify, importer=None):
-    """Use the optional Numba path only if its import actually works."""
+    """Avoid the Windows native Numba crash even if the import succeeds."""
     import importlib
     import sys
     importer = importer or importlib.import_module
@@ -42,13 +58,23 @@ def _load_pack_api(notify, importer=None):
         previous = sys.modules.get('numba', missing)
         sys.modules['numba'] = None
         try:
-            return importer('comfy_extras.mesh3d.uv_unwrap.pack')
+            pack = importer('comfy_extras.mesh3d.uv_unwrap.pack')
         finally:
             if previous is missing:
                 sys.modules.pop('numba', None)
             else:
                 sys.modules['numba'] = previous
-    return importer('comfy_extras.mesh3d.uv_unwrap.pack')
+    else:
+        pack = importer('comfy_extras.mesh3d.uv_unwrap.pack')
+    if sys.platform == 'win32' and getattr(pack, '_HAVE_NUMBA_PACK', False):
+        # 0xC0000005 terminates the process before Python can catch it. Keep
+        # upstream flags untouched, including in a persistent texture worker.
+        from functools import partial
+        from types import SimpleNamespace
+        notify('uv_dependency', 'Windows 社区 UV 使用 Torch 排布，避开 Numba 原生崩溃',
+               device='cpu', packing_backend='torch', packing_fallback_reason='windows_numba_access_violation')
+        return SimpleNamespace(_HAVE_NUMBA_PACK=False, pack_bitmap_concat=partial(_torch_pack, pack))
+    return pack
 
 
 def _packing_runtime(pack_api):

@@ -97,6 +97,8 @@ Windows／RTX 5090 Laptop 24GB／64GB RAM 上，原生 FlashAttention 2.8.3 已�
 
 ## 可选社区轮子
 
+从 v0.6.1 起，Windows 社区 UV 路径使用上游 Torch 排布器，即使 Numba 可以正常导入。可选 Numba CPU 排布运行中出现过原生访问冲突，进程在 Python 能捕获错误前就退出了。已安装的 Numba 可以保留。默认的 CuMesh 与 xatlas 路径不受这项选择影响。
+
 安装器支持固定的 [kingbri1 FlashAttention Windows 轮子](https://github.com/kingbri1/flash-attention/releases/tag/v2.8.3)，以及供上游可选 CPU 排布器使用的 [Numba 0.61.2](https://pypi.org/project/numba/0.61.2/)／[llvmlite 0.44.0](https://pypi.org/project/llvmlite/0.44.0/)。工件固定大小和 SHA256，验证后使用 `--no-deps` 本地安装，不替换 Torch、CUDA 或 NumPy。原生注意力要求已记录的 CPython 3.12／Windows x64／Torch 2.8.0+cu128 ABI；Numba 路径另要求 NumPy 1.26.4。
 
 对兼容的完整包，先关闭工作台，再从包根目录执行：

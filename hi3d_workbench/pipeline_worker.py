@@ -137,7 +137,7 @@ def run(request_path):
 def _run(request_path):
     from . import pipeline_models
     from .asset_pipeline import inspect_textured_glb, inspect_asset_geometry
-    from .geometry import inspect_mesh, load_mesh
+    from .geometry import inspect_mesh, load_mesh, severely_fragmented, fragmentation_message
 
     started = time.time()
     request_path = request_path.resolve()
@@ -224,8 +224,11 @@ def _run(request_path):
         return
     if not mesh.is_file():
         raise ValueError('此模式需要已有模型')
-    inspect_mesh(load_mesh(mesh))
+    input_geometry = inspect_mesh(load_mesh(mesh))
+    if want_texture and not want_refine and severely_fragmented(input_geometry):
+        raise ValueError(fragmentation_message(input_geometry) + '，已在贴图前停止。请先修复网格或用 512 档重新精修。')
     final = mesh
+    refinement = {}
     if want_refine:
         stage_dir = folder / 'stages' / 'refine'
         stage_dir.mkdir(parents=True, exist_ok=True)
@@ -240,6 +243,14 @@ def _run(request_path):
         stage_report = read_json(stage_dir / 'report.json')
         if not isinstance(stage_report, dict) or stage_report.get('status') != 'succeeded' or not (stage_dir / 'refined.glb').is_file():
             raise RuntimeError('Hi3D 阶段缺少有效的输出或报告')
+        # Older/custom workers may report success even on a shattered mesh.
+        refined_geometry = stage_report.get('geometry')
+        if not isinstance(refined_geometry, dict) or not all(
+                type(refined_geometry.get(key)) is int for key in ('faces', 'components', 'nonmanifold_edges')):
+            refined_geometry = inspect_mesh(load_mesh(stage_dir / 'refined.glb'))
+        if severely_fragmented(refined_geometry):
+            raise RuntimeError(fragmentation_message(refined_geometry) + '，已停止后续处理。请改用 512 档精修。')
+        refinement = stage_report
         stages.append({'stage': 'refine', **stage_report})
         for name in ('refined.glb', 'refined.ply', 'refined.stl', 'refined.npz', 'conditioning.png'):
             if (stage_dir / name).is_file():
@@ -254,7 +265,7 @@ def _run(request_path):
         final = folder / 'textured.glb'
     report = {'status': 'succeeded', 'mode': mode, 'stages': stages, 'seconds': round(time.time() - started, 2),
               'peak_allocated_mb': max((s.get('peak_allocated_mb', s.get('peak_vram_mb', 0)) for s in stages), default=0),
-              'actual_resolution': req['resolution'] if want_refine else stages[0].get('actual_resolution',req.get('geometry_resolution',256)) if mode=='image_to_asset' else 0,
+              'actual_resolution': refinement.get('actual_resolution', req['resolution']) if want_refine else stages[0].get('actual_resolution',req.get('geometry_resolution',256)) if mode=='image_to_asset' else 0,
               'geometry_engine': req.get('geometry_engine','hunyuan_mini') if mode=='image_to_asset' else None,
               'texture_engine': req.get('texture_engine','trellis2') if want_texture else None,
               'texturing_resolution': req.get('texture_resolution',512) if want_texture else None,
@@ -264,6 +275,10 @@ def _run(request_path):
               'mesh_input_sha256': digest(mesh),
               'texture_mesh_sha256': next((stage.get('input_mesh_sha256') for stage in stages if stage.get('stage')=='texture'),None),
               'normalized': bool(want_refine or mode == 'image_to_asset'), **material}
+    if want_refine:
+        report['requested_resolution'] = req['resolution']
+        if refinement.get('refinement_fallback'):
+            report['refinement_fallback'] = refinement['refinement_fallback']
     atomic_json(folder / 'report.json', report)
     emit('complete', message='模型与贴图已保存' if want_texture else '模型已保存')
 

@@ -6,8 +6,9 @@ function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments
     if ($LASTEXITCODE -ne 0) { throw "命令失败: $Exe" }
 }
-$version = & $Python -c 'import sys; print("%d.%d" % sys.version_info[:2])'
-if ($version -ne '3.10') { throw '需要 Python 3.10。请使用 -Python 指定解释器。' }
+# Windows PowerShell 5.1 strips embedded double quotes from native arguments.
+& $Python -c 'import sys; sys.exit(sys.version_info[:2] != (3, 10))'
+if ($LASTEXITCODE -ne 0) { throw '需要 Python 3.10。请使用 -Python 指定解释器。' }
 if (-not (Test-Path -LiteralPath '.venv\Scripts\python.exe')) { Invoke-Checked $Python @('-m','venv','.venv') }
 $workerPython = Join-Path $projectRoot '.venv\Scripts\python.exe'
 Invoke-Checked $workerPython @('-m','pip','install','--upgrade','pip')

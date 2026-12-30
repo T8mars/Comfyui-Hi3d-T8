@@ -16,6 +16,8 @@ hf download t8star/Hi3d-Comfy --local-dir ComfyUI/models/Hi3D --include "manifes
 
 ## 上传与工作流
 
+从 v0.6.1 起，若精修网格的连通件数和非流形边数都达到面数的 4%，且各自至少为 4,096，节点会报出两项计数并停止向下游发送网格。可检查粗模后改用 512 档重试。此检查只覆盖严重碎裂，不保证网格封闭或可打印。节点保持用户指定的分辨率，独立工作台另有自动回退。
+
 导入 [Hi3D-Refine.json](../examples/Hi3D-Refine.json)，这是带位置和连线的画布 JSON。先在 `Load Image` 上传参考图，再点击 `Hi3D Load Mesh` 的**选择文件上传粗模**，或把 GLB / PLY / STL 拖到该节点；上传后自动选中，并保存在 `ComfyUI/input/hi3d/`。已有输入文件可直接下拉选择。
 
 连接为：Model Loader → Refine；Load Image 的 IMAGE／可选 MASK → Refine；Load Mesh 的 MESH → Refine → 原生 SaveGLB。默认 512、25 步、`cpu_offload=true`、`sdpa`。原生 SaveGLB 保存到 ComfyUI 输出目录。`report_json` 提供分辨率、步数、种子及耗时。节点不写工作台历史。

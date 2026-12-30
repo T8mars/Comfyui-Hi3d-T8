@@ -97,6 +97,8 @@ A repeat operator measurement in `data/uv-verified-v045/attention.json` produced
 
 ## Optional community wheels
 
+From v0.6.1 the community UV path on Windows uses the upstream Torch packer even when Numba imports successfully. A reported native access violation during Numba CPU packing terminated the worker before Python could handle it. You can leave Numba installed. The default CuMesh and xatlas path is unchanged.
+
 The runtime installer can add the pinned [kingbri1 FlashAttention Windows wheel](https://github.com/kingbri1/flash-attention/releases/tag/v2.8.3) or [Numba 0.61.2](https://pypi.org/project/numba/0.61.2/) / [llvmlite 0.44.0](https://pypi.org/project/llvmlite/0.44.0/) for the upstream optional CPU packer. Assets have fixed sizes and SHA256 hashes. Installation uses verified local wheels with `--no-deps`; it does not replace Torch, CUDA or NumPy. Native attention requires the recorded CPython 3.12 / Windows x64 / Torch 2.8.0+cu128 ABI; the Numba path separately requires NumPy 1.26.4.
 
 For a compatible complete bundle, run from its root while the workbench is stopped:

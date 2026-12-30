@@ -445,6 +445,32 @@ def test_optional_numba_import_failures_use_upstream_torch_and_restore_module_st
     assert type(failure).__name__ in events[0][1]['packing_fallback_reason']
 
 
+def test_windows_uses_torch_even_if_numba_imported_and_pack_is_cached(monkeypatch):
+    from hi3d_workbench.engines.community_uv import _load_pack_api
+    monkeypatch.setattr(sys, 'platform', 'win32')
+    events = []
+    def torch_pack(uvs, offsets, areas, uv_areas, faces, face_offsets, density, padding, **options):
+        assert areas == [2.] and uv_areas == [1.] and density == 16 and padding == 4
+        assert options['attempts'] == 4096 and options['rng_seed'] == 0
+        options['progress_callback'](2, 2)
+        return [SimpleNamespace(offset=(3., 5.), swap_xy=True, rotation=.5, scale=.75, chart_h=12)], 64, 32
+    cached = SimpleNamespace(_HAVE_NUMBA_PACK=True, _pack_bitmap_torch=torch_pack,
+                             pack_bitmap_concat=lambda *a, **kw: pytest.fail('unsafe Numba invocation'))
+    modules = {'numba': object(), 'comfy.cli_args': SimpleNamespace(args=SimpleNamespace()),
+               'comfy_extras.mesh3d.uv_unwrap.pack': cached}
+    api = _load_pack_api(lambda phase, message, **kw: events.append(kw), modules.__getitem__)
+    assert cached._HAVE_NUMBA_PACK and not api._HAVE_NUMBA_PACK
+    assert events[0]['packing_backend'] == 'torch'
+    assert events[0]['packing_fallback_reason'] == 'windows_numba_access_violation'
+    progress = []
+    values = api.pack_bitmap_concat(None, [0,3], None, [0,1], [2], [1], texels_per_unit=16,
+                                    padding_texels=4, progress_callback=lambda *x: progress.append(x))
+    assert [v.item() for v in values[:6]] == [3, 5, 1, .5, .75, 12]
+    assert values[6:] == (64, 32) and progress == [(2, 2)]
+    monkeypatch.setattr(sys, 'platform', 'linux')
+    assert _load_pack_api(lambda *a, **kw: None, modules.__getitem__) is cached
+
+
 def test_optional_numba_failed_pack_import_still_restores_module_state(monkeypatch):
     from hi3d_workbench.engines.community_uv import _load_pack_api
     monkeypatch.delitem(sys.modules, 'numba', raising=False)

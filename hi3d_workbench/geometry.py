@@ -48,6 +48,19 @@ def inspect_mesh(mesh):
             "unchecked": ["自交", "壁厚", "最小零件强度", "切片可打印性"],
             "units": "unknown", "warnings": ["Hi3D 会重新归一化尺寸并可能删除小连通件；不保留原 UV/材质。"]}
 
+def severely_fragmented(geometry):
+    """Detect the joint failure seen in #1, not ordinary UV seams or multipart assets."""
+    # At a million faces the two rejected outputs had 87k+ components AND
+    # 108k+ non-manifold edges. Require both at >=4%, with a small-mesh floor.
+    limit = max(4096, (geometry['faces'] + 24) // 25)
+    return min(geometry['components'], geometry['nonmanifold_edges']) >= limit
+
+
+def fragmentation_message(geometry):
+    return (f"网格严重碎裂（{geometry['components']} 个连通件、"
+            f"{geometry['nonmanifold_edges']} 条非流形边）")
+
+
 def export_mesh(mesh, target: Path, height_mm: float | None = None, height_axis: str = 'Z'):
     mesh = validate(mesh)
     if height_axis not in {'X','Y','Z'}:raise ValueError('尺寸轴应为 X、Y 或 Z')

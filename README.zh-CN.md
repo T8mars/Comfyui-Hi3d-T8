@@ -8,6 +8,8 @@
 
 [模型下载](https://huggingface.co/t8star/Hi3d-Comfy) · [画布工作流](examples/Hi3D-Refine.json) · [验证记录](VALIDATION.md) · [Hi3D 原项目](https://github.com/hi3d-official/Hi3Dv1.0)
 
+**[v0.6.1](https://github.com/T8mars/Comfyui-Hi3d-T8/releases/tag/v0.6.1)** 修复 Windows PowerShell 5.1 安装检查。工作台发现 1024 或 1536 档网格严重碎裂时，会检查并复用同次任务的 512 档结果，界面和报告显示实际档位。ComfyUI 节点遇到同类异常会停止输出并提示重试。Windows 社区 UV 改用 Torch 排布，无需卸载 Numba。
+
 **v0.6.0：**独立工作台加入 Idol 高斯建模、资产加工与单人动画。真实生成、离线环境／模型检查、上传加工下载及 EXE 启停已验证；网页实测覆盖百万高斯、网格／PBR、下载导出，以及一份完整的 4 秒 Idol 角色动作。[发行说明](docs/releases/v0.6.0.md) · [操作与质量边界](docs/ASSET_STUDIO.zh-CN.md) · [网页回执](validation/idol-browser-2026-11-08.json)。
 
 工作台新增 **Hunyuan3D-2mv 多视图建模**：正面为主参考，可另上传左侧、背面、右侧，支持三视图；权重独立下载。后续精修和现有 PBR 阶段使用正面参考。[操作与模型说明](docs/MULTIVIEW.zh-CN.md)。

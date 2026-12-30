@@ -656,6 +656,7 @@ function renderStages(stages) {
     title.textContent = {coarse:'图片建模',refine:'Hi3D 精修',hi3d:'Hi3D 精修',texture:'PBR 贴图',background:'背景处理'}[name] || name;
     const state = value && typeof value === 'object' ? value : {}, pieces = [];
     if (state.state || state.status) pieces.push(stateLabels[state.state || state.status] || state.state || state.status);
+    if (state.refinement_fallback?.message) pieces.push(state.refinement_fallback.message);
     if (validMetric(state.seconds)) pieces.push(duration(state.seconds));
     else if (validMetric(state.duration)) pieces.push(duration(state.duration));
     detail.textContent = pieces.join(' · ') || '阶段信息已记录'; card.append(title,detail); container.append(card);
@@ -703,6 +704,11 @@ function renderJob(job) {
       if (absent.length) $('#stage-detail').textContent = `任务记录已完成，但当前目录缺少${absent.join('、')}。现有阶段模型仍可预览和导出。`;
       else if (report.representation === '3d_gaussian_splat') $('#stage-detail').textContent = '原始高斯已保存。打开高斯预览旋转查看，或下载 PLY／SPZ／KSPLAT；需要网格时可复用输入并开启网格提取。';
       else if (!complete || !validMetric(report.seconds) || !validMetric(report.peak_allocated_mb)) $('#stage-detail').textContent = '运行报告不完整，缺失指标显示为 —。现有阶段模型仍可预览和导出，几何质量需另行检查。';
+      if (report.refinement_fallback?.message) {
+        $('#geometry-summary').className = 'warning';
+        $('#geometry-summary').textContent = report.refinement_fallback.message + ' ' + $('#geometry-summary').textContent;
+        $('#stage-detail').textContent = report.refinement_fallback.message + ' ' + $('#stage-detail').textContent;
+      }
     } else $('#stage-detail').textContent = `${job.message || stateLabels[job.state] || '任务未完成'}。已生成的阶段文件与日志保留，可查看、导出或复用输入。`;
   }
   availability();

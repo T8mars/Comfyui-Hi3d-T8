@@ -8,6 +8,8 @@ The **ComfyUI nodes** refine a **reference image + coarse mesh of the same objec
 
 [Models](https://huggingface.co/t8star/Hi3d-Comfy) · [Canvas workflow](examples/Hi3D-Refine.json) · [Validation](VALIDATION.md) · [Upstream Hi3D](https://github.com/hi3d-official/Hi3Dv1.0)
 
+**[v0.6.1](https://github.com/T8mars/Comfyui-Hi3d-T8/releases/tag/v0.6.1)** fixes the Windows PowerShell 5.1 setup check. For severely fragmented 1024 or 1536 output, the workbench checks and reuses the same run's 512 pass and displays the actual resolution. ComfyUI nodes stop with a retry hint on severe fragmentation. Windows community UV packing uses Torch even when Numba is installed.
+
 **v0.6.0:** Idol Gaussian generation, asset processing and single-character animation are available in the standalone workbench. Real generation, offline runtime/model checks, upload/process/download tasks and EXE lifecycle checks have passed. Browser checks cover the million-splat viewer, mesh/PBR stages, downloads/export and one complete four-second Idol character clip. [Release notes](docs/releases/v0.6.0.md) · [Scope and quality limits](docs/ASSET_STUDIO.md) · [Browser evidence](validation/idol-browser-2026-11-08.json).
 
 The workbench adds **Hunyuan3D-2mv multi-view modeling**: use a front reference with optional left, back and right images, including three-view inputs. Its checkpoint downloads separately. Subsequent refinement and existing PBR stages use the front reference. [Usage and model details](docs/MULTIVIEW.md).

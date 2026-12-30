@@ -70,6 +70,23 @@ def loading_progress(check):
         for name,original in originals.items():setattr(loader,name,original)
 
 
+def check_refined_topology(mesh):
+    """Keep shattered geometry out of downstream nodes without silently changing resolution."""
+    import numpy as np
+    import trimesh
+    # Same two thresholds as the workbench. Avoid building a face graph on
+    # normal output. Nodes ship independently of the workbench and updater.
+    limit = max(4096, (len(mesh.faces) + 24) // 25)
+    nonmanifold = int(np.count_nonzero(np.bincount(mesh.edges_unique_inverse.ravel()) > 2))
+    if nonmanifold >= limit:
+        components = len(trimesh.graph.connected_components(
+            mesh.face_adjacency, nodes=np.arange(len(mesh.faces))))
+        if components >= limit:
+            raise RuntimeError(f'Hi3D 网格严重碎裂（{components} 个连通件、{nonmanifold} 条非流形边），'
+                               '已停止输出。请检查粗模或选择 512 档重试。')
+    return nonmanifold
+
+
 class ModelHandle:
     def __init__(self,root,offload=True,backend='sdpa',keep_loaded=False,download_missing=False):
         self.root=Path(root);self.offload=offload;self.backend=backend
@@ -142,7 +159,10 @@ class ModelHandle:
                         setattr(pipeline,method,observed)
                     result=pipeline(image,mesh,resolution=resolution,num_inference_steps=steps,seed=seed)
                     mm.throw_exception_if_processing_interrupted()
+                    nonmanifold = check_refined_topology(result.mesh)
+                    mm.throw_exception_if_processing_interrupted()
                     report={'status':'succeeded','runtime':'ComfyUI in-process','source_revision':SOURCE_REVISION,
+                        'nonmanifold_edges':nonmanifold,
                         'requested_resolution':resolution,'actual_resolution':result.resolution,'steps':steps,'seed':seed,
                         'offload':self.offload,'attention':self.backend,'seconds':round(time.perf_counter()-started,3),
                         'torch':str(torch.__version__),'vertices':len(result.mesh.vertices),'faces':len(result.mesh.faces),
